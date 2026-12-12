@@ -10,12 +10,25 @@ class pfUI {
 
 	/** @param {boolean} value @param {string} text @returns {HTMLLabelElement} */
 	static #checkbox(value, text) {
-		const label = document.getElementById("pf_checkbox").querySelector("label").cloneNode(true);
+		const srcLabel = document.getElementById("pf_checkbox")?.querySelector("label");
+		let label;
+		if (srcLabel) {
+			label = srcLabel.cloneNode(true);
+			label.removeAttribute("id");
+		} else {
+			label = document.createElement("label");
+			const input = document.createElement("input");
+			input.type = "checkbox";
+			const span = document.createElement("span");
+			label.appendChild(input);
+			label.appendChild(span);
+		}
 		label.classList.add("pf-checkbox");
-		label.removeAttribute("id");
 
-		label.children[0].checked = value;
-		label.children[1].textContent = text;
+		const input = label.querySelector("input[type='checkbox']") || label.children[0];
+		const span = label.querySelector("span") || label.children[1];
+		input.checked = value;
+		span.textContent = text;
 
 		return label;
 	}
@@ -40,10 +53,10 @@ class pfUI {
 		formatter.appendChild(underscoreCB);
 		formatter.appendChild(refreshBtn);
 
-		formatter.auto = autoCB.children[0];
+		formatter.auto = autoCB.querySelector("input[type='checkbox']") || autoCB.children[0];
 		formatter.manual = manualBtn;
-		formatter.dedupe = dedupeCB.children[0];
-		formatter.underscore = underscoreCB.children[0];
+		formatter.dedupe = dedupeCB.querySelector("input[type='checkbox']") || dedupeCB.children[0];
+		formatter.underscore = underscoreCB.querySelector("input[type='checkbox']") || underscoreCB.children[0];
 		formatter.refresh = refreshBtn;
 
 		return formatter;

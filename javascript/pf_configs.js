@@ -1,19 +1,24 @@
 class pfConfigs {
     constructor() {
-    /** @type {HTMLTextAreaElement[]} */ this.promptFields = this.#getPromptFields();
-
-    /** @type {boolean} */ this.refresh = !this.#getConfig("setting_pf_disableupdateinput");
-    /** @type {boolean} */ this.autoRun = this.#getConfig("setting_pf_startinauto");
-    /** @type {boolean} */ this.dedupe = this.#getConfig("setting_pf_startwithdedupe");
-    /** @type {boolean} */ this.rmUnderscore = this.#getConfig("setting_pf_startwithrmudscr");
-    /** @type {boolean} */ this.comma = this.#getConfig("setting_pf_appendcomma");
-    /** @type {boolean} */ this.paste = this.#getConfig("setting_pf_onpaste");
-    /** @type {boolean} */ this.booru = this.#getConfig("setting_pf_booru");
+    /** @type {boolean} */ this.refresh = !this.#getConfig("setting_pf_disableupdateinput", "pf_disableupdateinput", false);
+    /** @type {boolean} */ this.autoRun = this.#getConfig("setting_pf_startinauto", "pf_startinauto", true);
+    /** @type {boolean} */ this.dedupe = this.#getConfig("setting_pf_startwithdedupe", "pf_startwithdedupe", true);
+    /** @type {boolean} */ this.rmUnderscore = this.#getConfig("setting_pf_startwithrmudscr", "pf_startwithrmudscr", true);
+    /** @type {boolean} */ this.comma = this.#getConfig("setting_pf_appendcomma", "pf_appendcomma", true);
+    /** @type {boolean} */ this.paste = this.#getConfig("setting_pf_onpaste", "pf_onpaste", true);
+    /** @type {boolean} */ this.booru = this.#getConfig("setting_pf_booru", "pf_booru", true);
     }
 
-    #getConfig(id) {
-        const config = document.getElementById(id).querySelector("input[type=checkbox]");
-        return config.checked;
+    /** @returns {HTMLTextAreaElement[]} */
+    get promptFields() {
+        return this.#getPromptFields();
+    }
+
+    #getConfig(id, optKey, fallback) {
+        const config = document.getElementById(id)?.querySelector("input[type=checkbox]");
+        if (config != null) return config.checked;
+        if (typeof opts === "object" && opts && optKey in opts) return Boolean(opts[optKey]);
+        return fallback;
     }
 
     #getPromptFields() {
@@ -53,8 +58,14 @@ class pfConfigs {
 
     /** @returns {string[]} */
     static cacheCards() {
-        const embeddings = document.getElementById("pf_embeddings").querySelector("textarea").value.split("\n");
-        const exclusions = document.getElementById("setting_pf_exclusion").querySelector("textarea").value.split(",");
+        const embText = document.getElementById("pf_embeddings")?.querySelector("textarea")?.value ?? "";
+        const exclText =
+            document.getElementById("setting_pf_exclusion")?.querySelector("textarea")?.value ??
+            (typeof opts === "object" && opts && typeof opts.pf_exclusion === "string"
+                ? opts.pf_exclusion
+                : "score_1, score_2, score_3, score_7, score_8, score_9");
+        const embeddings = embText.split("\n");
+        const exclusions = exclText.split(",");
         const cards = [...embeddings, ...exclusions].map((t) => t.trim()).filter((t) => t);
         return [...new Set(cards)];
     }
@@ -63,7 +74,9 @@ class pfConfigs {
     static getTagAlias() {
         const alias = new Map();
 
-        const config = document.getElementById("setting_pf_alias").querySelector("textarea").value;
+        const config =
+            document.getElementById("setting_pf_alias")?.querySelector("textarea")?.value ??
+            (typeof opts === "object" && opts && typeof opts.pf_alias === "string" ? opts.pf_alias : "");
         if (!config.includes(":")) return alias;
 
         for (const line of config.split("\n")) {

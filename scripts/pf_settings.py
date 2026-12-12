@@ -1,8 +1,11 @@
-from gradio import Checkbox, Column, Textbox
+import gradio as gr
+from gradio import Checkbox, Group, Textbox
 
 from modules import scripts
 from modules.script_callbacks import on_ui_settings
 from modules.shared import OptionInfo, cmd_opts, opts
+
+_HIDDEN = "hidden" if int(gr.__version__.split(".")[0]) >= 6 else False
 
 
 def get_embeddings() -> set[str]:
@@ -25,13 +28,13 @@ class PFServer(scripts.Script):
         return "Prompt Format"
 
     def show(self, is_img2img):
-        return scripts.AlwaysVisible if is_img2img else None
+        return scripts.AlwaysVisible if not is_img2img else None
 
     def ui(self, is_img2img):
-        if not is_img2img:
+        if is_img2img:
             return None
 
-        with Column(visible=False):
+        with Group(visible=_HIDDEN):
             emb = get_embeddings()
             link = Textbox(
                 value="\n".join(emb),

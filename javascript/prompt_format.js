@@ -297,42 +297,19 @@ class LeFormatter {
 
 // #region Entry
 
-onUiLoaded(() => {
-	const config = new pfConfigs();
-	const formatter = pfUI.setupUIs(config.autoRun, config.dedupe, config.rmUnderscore);
+const withOptions = (fn) => (typeof onOptionsAvailable === "function" ? onOptionsAvailable(fn) : fn());
+
+withOptions(() => {
+	let initialized = false;
+	let config = null;
+	let formatter = null;
 
 	const formatAll = () => {
+		if (!config) return;
 		for (const field of config.promptFields)
 			LeFormatter.formatPipeline(field, config.dedupe, config.rmUnderscore, config.refresh, config.comma);
 	};
 
-	document.addEventListener("keydown", (e) => {
-		if (e.altKey && e.shiftKey && e.code === "KeyF") {
-			e.preventDefault();
-			formatAll();
-		}
-	});
-
-	formatter.auto.addEventListener("change", () => {
-		config.autoRun = formatter.auto.checked;
-		formatter.manual.style.display = config.autoRun ? "none" : "flex";
-	});
-
-	formatter.dedupe.addEventListener("change", () => {
-		config.dedupe = formatter.dedupe.checked;
-	});
-
-	formatter.underscore.addEventListener("change", () => {
-		config.rmUnderscore = formatter.underscore.checked;
-		formatter.refresh.style.display = config.rmUnderscore ? "flex" : "none";
-	});
-
-	formatter.manual.addEventListener("click", formatAll);
-	formatter.refresh.addEventListener("click", () => LeFormatter.forceReload());
-
-	document.getElementById("quicksettings").after(formatter);
-
-	/** Expandable List of IDs in 1 place */
 	const IDs = [
 		"txt2img_generate",
 		"txt2img_enqueue",
@@ -344,11 +321,78 @@ onUiLoaded(() => {
 		"audio_enqueue",
 	];
 
-	for (const id of IDs) {
-		document.getElementById(id)?.addEventListener("click", () => {
-			if (config.autoRun) formatAll();
-		});
-	}
+	const boundButtons = new WeakSet();
+	const boundFields = new WeakSet();
 
-	if (config.paste) for (const field of config.promptFields) LeFormatter.processPaste(field, config);
+	const bindTargets = () => {
+		if (!config) return;
+		for (const id of IDs) {
+			const btn = document.getElementById(id);
+			if (btn && !boundButtons.has(btn)) {
+				boundButtons.add(btn);
+				btn.addEventListener("click", () => {
+					if (config.autoRun) formatAll();
+				});
+			}
+		}
+
+		if (config.paste) {
+			for (const field of config.promptFields) {
+				if (field && !boundFields.has(field)) {
+					boundFields.add(field);
+					LeFormatter.processPaste(field, config);
+				}
+			}
+		}
+	};
+
+	const mountFormatter = (quicksettingsEl) => {
+		const qs = quicksettingsEl || document.getElementById("quicksettings");
+		if (!qs) return;
+		if (!initialized) {
+			initialized = true;
+			config = new pfConfigs();
+			formatter = pfUI.setupUIs(config.autoRun, config.dedupe, config.rmUnderscore);
+
+			document.addEventListener("keydown", (e) => {
+				if (e.altKey && e.shiftKey && e.code === "KeyF") {
+					e.preventDefault();
+					formatAll();
+				}
+			});
+
+			formatter.auto.addEventListener("change", () => {
+				config.autoRun = formatter.auto.checked;
+				formatter.manual.style.display = config.autoRun ? "none" : "flex";
+			});
+
+			formatter.dedupe.addEventListener("change", () => {
+				config.dedupe = formatter.dedupe.checked;
+			});
+
+			formatter.underscore.addEventListener("change", () => {
+				config.rmUnderscore = formatter.underscore.checked;
+				formatter.refresh.style.display = config.rmUnderscore ? "flex" : "none";
+			});
+
+			formatter.manual.addEventListener("click", formatAll);
+			formatter.refresh.addEventListener("click", () => LeFormatter.forceReload());
+		}
+
+		if (formatter && !document.getElementById("le-formatter")) {
+			qs.after(formatter);
+		}
+		bindTargets();
+	};
+
+	if (typeof onElementMounted === "function") {
+		onElementMounted("#quicksettings", (el) => mountFormatter(el));
+		onElementMounted(
+			"#txt2img_generate, #img2img_generate, #video_generate, #audio_generate, #txt2img_prompt textarea, #img2img_prompt textarea, #video_prompt textarea, #audio_prompt textarea",
+			() => bindTargets(),
+		);
+	}
+	mountFormatter(document.getElementById("quicksettings"));
+	onUiLoaded(() => mountFormatter(document.getElementById("quicksettings")));
+	window.onUiTabChange?.(() => bindTargets());
 });
